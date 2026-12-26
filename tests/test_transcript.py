@@ -69,16 +69,34 @@ def _session() -> ScanSession:
     return ScanSession(cfg)
 
 
-def test_collect_merges_and_orders_by_time():
+def test_collect_merges_and_orders_by_sequence():
     s = _session()
     a = _conn("A")
     b = _conn("B")
     s._shared = a
     s._owned = [b]
-    a.transcript.append({"t": 2.0, "dir": "send", "cid": "A", "frame": "second"})
-    b.transcript.append({"t": 1.0, "dir": "send", "cid": "B", "frame": "first"})
+    # Interleave across connections; the global seq is what fixes the order, not
+    # the per-connection append order or wall-clock time.
+    a.transcript.append({"seq": 1, "t": 2.0, "dir": "send", "cid": "A", "frame": "second"})
+    b.transcript.append({"seq": 0, "t": 1.0, "dir": "send", "cid": "B", "frame": "first"})
     merged = s.collect_transcript()
     assert [e["frame"] for e in merged] == ["first", "second"]
+
+
+def test_record_assigns_monotonic_sequence():
+    c = _conn()
+    c._record("send", "a")
+    c._record("recv", "b")
+    assert c.transcript[1]["seq"] > c.transcript[0]["seq"]
+
+
+def test_collect_caps_merged_entry_count():
+    s = _session()
+    a = _conn("A")
+    s._shared = a
+    for i in range(_MAX_TRANSCRIPT_ENTRIES + 25):
+        a.transcript.append({"seq": i, "t": 0.0, "dir": "send", "cid": "A", "frame": str(i)})
+    assert len(s.collect_transcript()) == _MAX_TRANSCRIPT_ENTRIES
 
 
 def test_reset_clears_all_connections():

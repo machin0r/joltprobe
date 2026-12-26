@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import itertools
 import json
 import ssl
 import time
@@ -14,6 +15,11 @@ from urllib.parse import urlparse
 # unbounded in memory or unreadable in a report.
 _MAX_TRANSCRIPT_ENTRIES = 200
 _MAX_FRAME_CHARS = 4000
+
+# A process-wide monotonic counter used to order frames across connections when
+# merging transcripts. Unlike wall-clock time it cannot run backwards (NTP steps),
+# so the recorded exchange keeps its true send/receive order.
+_frame_seq = itertools.count()
 
 import websockets
 import websockets.exceptions
@@ -79,6 +85,7 @@ class OCPPConnection:
                 frame = serialized[:_MAX_FRAME_CHARS] + "…[truncated]"
         self.transcript.append(
             {
+                "seq": next(_frame_seq),
                 "t": time.time(),
                 "dir": direction,
                 "cid": self.charger_id,
@@ -314,7 +321,7 @@ class ScanSession:
         entries: list[dict[str, Any]] = []
         for conn in self._live_connections():
             entries.extend(conn.transcript)
-        entries.sort(key=lambda e: e.get("t", 0.0))
+        entries.sort(key=lambda e: e.get("seq", 0))
         return entries[:_MAX_TRANSCRIPT_ENTRIES]
 
     async def close_shared(self) -> None:
