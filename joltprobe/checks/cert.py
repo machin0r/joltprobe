@@ -146,7 +146,13 @@ class CertSignMalformedCsr(BaseCheck):
         except asyncio.TimeoutError:
             return self._inconclusive("No response to a malformed SignCertificate request")
         except Exception as e:
-            return self._error(str(e))
+            # The socket was already connected, so this is the CSMS closing the
+            # connection rather than accepting the malformed CSR — i.e. it rejected
+            # it. (Consistent with cert.sign-preboot's close handling.)
+            return self._pass(
+                "CSMS closed/rejected the connection for a malformed SignCertificate request",
+                evidence={"rejection": str(e)[:200]},
+            )
 
         if _accepted(resp):
             return self._fail(

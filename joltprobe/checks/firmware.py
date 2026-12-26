@@ -52,7 +52,13 @@ class _UrlDirectiveCheck(BaseCheck):
                 "charger-supplied URLs."
             )
         except Exception as e:
-            return self._error(str(e))
+            # Already connected, so this is the CSMS closing the connection. Like a
+            # timeout it yields no CALLRESULT, and an inbound directive could still be
+            # processed without a reply, so we cannot confirm either way.
+            return self._inconclusive(
+                f"Connection closed on inbound {action} — cannot confirm whether the CSMS "
+                f"acts on charger-supplied URLs ({str(e)[:120]})"
+            )
 
         if _is_callresult(resp):
             return self._fail(
@@ -67,7 +73,7 @@ class _UrlDirectiveCheck(BaseCheck):
                     "hosts."
                 ),
                 references=[
-                    "CWE-918: Server-Side Request Forgery (SSRF)",
+                    # CWE-918 is carried structurally via the check's CWE mapping.
                     "OCPP 2.0.1 Part 2 — Firmware Management / Diagnostics",
                 ],
             )

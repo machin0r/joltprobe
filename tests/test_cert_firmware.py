@@ -94,6 +94,12 @@ def test_sign_malformed_pass_on_callerror():
     assert _run(CertSignMalformedCsr, s).status == Status.PASS
 
 
+def test_sign_malformed_pass_when_csms_closes_connection():
+    # Consistent with sign-preboot: a close means the CSMS did not accept the CSR.
+    s = FakeSession(raise_exc=RuntimeError("connection closed"))
+    assert _run(CertSignMalformedCsr, s).status == Status.PASS
+
+
 # ── firmware.update-url / firmware.diagnostics-url ────────────────────────────
 
 def test_firmware_update_fail_on_callresult():
@@ -106,6 +112,12 @@ def test_firmware_update_fail_on_callresult():
 def test_firmware_update_pass_on_callerror():
     s = FakeSession(response=[4, "id", "NotImplemented", "n/a", {}])
     assert _run(FirmwareUpdateUrl, s).status == Status.PASS
+
+
+def test_firmware_update_inconclusive_when_connection_closes():
+    # An inbound directive can be acted on without a reply, so a close is ambiguous.
+    s = FakeSession(raise_exc=RuntimeError("connection closed"))
+    assert _run(FirmwareUpdateUrl, s).status == Status.INCONCLUSIVE
 
 
 def test_diagnostics_uses_getlog_on_201():
