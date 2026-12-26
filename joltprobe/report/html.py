@@ -99,7 +99,7 @@ def render_html(meta: dict[str, Any], results: list[CheckResult]) -> str:
             refs_html = f'<div class="field-label">References</div><ul style="padding-left:1.2rem;font-size:.875rem">{ref_items}</ul>'
         cwe_html = ""
         if r.cwe:
-            cwe_html = f'<div class="field-label">CWE</div><div class="field-value">{", ".join(r.cwe)}</div>'
+            cwe_html = f'<div class="field-label">CWE</div><div class="field-value">{_esc(", ".join(r.cwe))}</div>'
         transcript_html = ""
         if r.transcript:
             lines = []
